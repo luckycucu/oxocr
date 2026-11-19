@@ -30,6 +30,11 @@ dependencies = [
     "huggingface-hub>=0.23",
 ]
 
+[project.urls]
+Homepage = "https://github.com/luckycucu/oxocr"
+Repository = "https://github.com/luckycucu/oxocr"
+Issues = "https://github.com/luckycucu/oxocr/issues"
+
 [project.optional-dependencies]
 dev = [
     "pytest>=7.0",
