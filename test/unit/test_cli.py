@@ -687,8 +687,13 @@ def test_models_info_full_spec(capsys):
     assert "PaddlePaddle" in out  # 原始作者
     assert "RapidAI" in out  # 当前作者
     assert "2026-06-18" in out  # current_release_date
-    # Size 紧跟 Name 之后
-    assert out.index("Name:") < out.index("Size:") < out.index("Family:")
+    # Size 紧跟 Name 之后，Commercial use 在 Family 之前
+    assert out.index("Name:") < out.index("Size:") < out.index("Commercial use:")
+    assert out.index("Commercial use:") < out.index("Family:")
+    # 末段固定次序：评分 → 实现 → 原始模型 ID → 架构 → 默认参数 → 备注
+    assert (out.index("Star rating:") < out.index("Impl:")
+            < out.index("Model IDs (raw):") < out.index("Architecture:")
+            < out.index("Defaults:") < out.index("Remark:"))
     # raw 块整体在 current 块之前
     assert out.index("Author (raw):") < out.index("Author (current):")
     assert out.index("URLs (raw):") < out.index("URLs (current):")

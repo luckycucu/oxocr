@@ -492,9 +492,11 @@ def _cmd_models_info(args) -> int:
 
     # raw_*（原始上游）与 current_*（oxocr 分发渠道）不合并回退：
     # raw 一组、current 一组各自完整显示，缺失显示 "-"；remark 说明 current_* 的口径
+    # 末段固定次序：评分 → 实现 → 原始模型 ID → 架构 → 默认参数 → 备注
     rows = [
         ("Name", spec.name),
         ("Size", f"{spec.size_bytes / 1048576:.1f} MB" if spec.size_bytes else "-"),
+        ("Commercial use", spec.commercial_use),
         ("Family", spec.family),
         ("Type", spec.model_type),
         ("Languages", ", ".join(spec.languages) or "-"),
@@ -512,16 +514,15 @@ def _cmd_models_info(args) -> int:
          spec.current_release_date.isoformat() if spec.current_release_date else "-"),
         ("License (current)", spec.current_license or "-"),
         ("URLs (current)", urls(spec.current_urls)),
-        ("Remark", spec.remark or "-"),
-        ("Commercial use", spec.commercial_use),
-        ("Star rating", str(spec.star_rating)),
-        ("Architecture", arch),
-        ("Model IDs (raw)", model_ids),
-        ("Impl", spec.impl or "-"),
-        ("Defaults", defaults),
         ("Installed", "yes" if info.installed else "no"),
         ("Downloadable", "yes" if info.downloadable else "no"),
         ("Model dir", str(model_dir)),
+        ("Star rating", str(spec.star_rating)),
+        ("Impl", spec.impl or "-"),
+        ("Model IDs (raw)", model_ids),
+        ("Architecture", arch),
+        ("Defaults", defaults),
+        ("Remark", spec.remark or "-"),
     ]
     for label, value in rows:
         print(f"{label + ':':<20}{value}")

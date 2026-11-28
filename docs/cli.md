@@ -123,10 +123,10 @@ $ oxocr ls --lang zh
 
 ## models info / inspect
 
-`info` / `inspect NAME`：完整显示模型 spec 字段：名称/大小/家族/语种，
+`info` / `inspect NAME`：完整显示模型 spec 字段，顺序为：名称/大小/商用/家族/语种，
 原始（raw，上游权重）与当前（current，oxocr 分发渠道）的作者/国家/发布日期/许可/链接
 按 raw 一组、current 一组完整显示（不合并回退，缺失显示 `-`），
-其余含备注、商用、评分、架构、原始模型 ID、实现路径、默认参数、安装状态、文件清单；
+随后安装状态，末段固定为评分/实现路径/原始模型 ID/架构/默认参数/备注，最后文件清单；
 安装状态按 `-D/--model-dir` 指定的目录计算。`-D/--model-dir`、`--debug` 同上。
 
 ## models search
