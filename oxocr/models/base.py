@@ -96,7 +96,6 @@ class ModelSpec:
     family: str
     impl: str  # 惰性导入路径 "module:Class"
     files: tuple[ModelFile, ...]
-    name_chinese: str = ""
     raw_author: str = ""
     raw_author_country: str | None = None
     raw_urls: tuple[str, ...] = ()
@@ -152,7 +151,6 @@ class ModelSpec:
             "family": self.family,
             "impl": self.impl,
             "files": [f.to_dict() for f in self.files],
-            "name_chinese": self.name_chinese,
             "raw_author": self.raw_author,
             "raw_author_country": self.raw_author_country,
             "raw_urls": list(self.raw_urls),
@@ -193,7 +191,6 @@ class ModelSpec:
             family=str(data["family"]),
             impl=str(data["impl"]),
             files=tuple(ModelFile.from_dict(f) for f in data.get("files", ())),
-            name_chinese=str(data.get("name_chinese", "")),
             raw_author=str(data.get("raw_author", "")),
             raw_author_country=data.get("raw_author_country"),
             raw_urls=tuple(data.get("raw_urls", ())),
@@ -230,7 +227,6 @@ class ModelInfo:
 
     name: str
     family: str
-    name_chinese: str
     languages: tuple[str, ...]
     installed: bool
     downloadable: bool

@@ -32,12 +32,11 @@ def list_spy(monkeypatch):
 
     def fake_list(**kwargs):
         calls["kwargs"] = kwargs
-        return [types.SimpleNamespace(installed=True, name="m1", family="f1",
-                                      name_chinese="模型一")]
+        return [types.SimpleNamespace(installed=True, name="m1", family="f1")]
 
     def fake_spec(name):
         return types.SimpleNamespace(
-            name="m1", family="f1", name_chinese="模型一",
+            name="m1", family="f1",
             raw_release_date=date(2026, 6, 11),
             size_bytes=30 * 1048576,
             license="Apache-2.0",
@@ -390,8 +389,7 @@ def test_models_list_table_chinese(list_spy, capsys):
 def _list_one(monkeypatch, *, installed=False, release=None, size=0, license="",
               languages=(), languages_chinese=()):
     monkeypatch.setattr(oxocr, "list_models", lambda **kw: [
-        types.SimpleNamespace(installed=installed, name="m1", family="f1",
-                              name_chinese="模型一")])
+        types.SimpleNamespace(installed=installed, name="m1", family="f1")])
     monkeypatch.setattr(oxocr, "get_model_spec", lambda name: types.SimpleNamespace(
         raw_release_date=release, size_bytes=size, license=license,
         languages=languages, languages_chinese=languages_chinese))
@@ -435,12 +433,10 @@ def test_models_list_table_empty(monkeypatch, capsys):
 
 def _fake_models(monkeypatch, models):
     infos = [types.SimpleNamespace(installed=m.get("installed", False),
-                                   name=m["name"], family=m["family"],
-                                   name_chinese=m.get("name_chinese", ""))
+                                   name=m["name"], family=m["family"])
              for m in models]
     specs = {m["name"]: types.SimpleNamespace(
         name=m["name"], family=m["family"],
-        name_chinese=m.get("name_chinese", ""),
         raw_release_date=m.get("date"), size_bytes=m.get("size", 0),
         license=m.get("license", ""),
         languages=m.get("languages", ()),
@@ -521,13 +517,13 @@ def test_sort_tiebreak_name_asc(monkeypatch, capsys):
 # ---------------- models：search ----------------
 
 SEARCH_MODELS = [
-    {"name": "ppocrv6_small", "family": "ppocr", "name_chinese": "PP-OCRv6 小型",
+    {"name": "ppocrv6_small", "family": "ppocr",
      "date": date(2026, 6, 11), "size": 30 * 1048576,
      "languages": ("zh", "zh_tw", "en"),
      "languages_chinese": ("简体中文", "繁体中文", "英文"),
      "languages_english": ("Chinese (Simplified)", "Traditional Chinese",
                            "English")},
-    {"name": "duguang_ocr_small", "family": "duguang_ocr", "name_chinese": "读光 small",
+    {"name": "duguang_ocr_small", "family": "duguang_ocr",
      "date": date(2023, 5, 29), "size": 12 * 1048576,
      "languages": ("zh", "en"),
      "languages_chinese": ("简体中文", "英文"),
@@ -576,12 +572,10 @@ def test_search_lang_chinese_and_english_names(monkeypatch, capsys):
     assert _names(capsys) == ["indra_ocr_rtl"]
 
 
-def test_search_name_includes_chinese_name(monkeypatch, capsys):
+def test_search_name_case_insensitive(monkeypatch, capsys):
     _fake_models(monkeypatch, SEARCH_MODELS)
     assert main(["search", "PPOCRV6", "-f", "name"]) == 0
     assert _names(capsys) == ["ppocrv6_small"]
-    assert main(["search", "读光", "-f", "name"]) == 0
-    assert _names(capsys) == ["duguang_ocr_small"]
 
 
 def test_search_field_name_excludes_lang(monkeypatch, capsys):
@@ -629,8 +623,7 @@ def test_search_sorted_and_installed_only(monkeypatch, capsys):
     def fake_list(**kwargs):
         calls["kwargs"] = kwargs
         return [types.SimpleNamespace(installed=m.get("installed", False),
-                                      name=m["name"], family=m["family"],
-                                      name_chinese=m.get("name_chinese", ""))
+                                      name=m["name"], family=m["family"])
                 for m in SEARCH_MODELS]
 
     _fake_models(monkeypatch, SEARCH_MODELS)
@@ -684,7 +677,7 @@ def test_models_info_full_spec(capsys):
     # spec 字段完整显示：原始与当前作者/日期/许可/链接不合并，raw 一组、current 一组
     assert main(["inspect", "ppocrv6_small"]) == 0
     out = capsys.readouterr().out
-    for label in ("Name:", "Size:", "Chinese name:", "Type:", "Languages (en):",
+    for label in ("Name:", "Size:", "Type:", "Languages (en):",
                   "Author (raw):", "Country (raw):", "Released (raw):",
                   "License (raw):", "URLs (raw):",
                   "Author (current):", "Released (current):",
@@ -695,7 +688,7 @@ def test_models_info_full_spec(capsys):
     assert "RapidAI" in out  # 当前作者
     assert "2026-06-18" in out  # current_release_date
     # Size 紧跟 Name 之后
-    assert out.index("Name:") < out.index("Size:") < out.index("Chinese name:")
+    assert out.index("Name:") < out.index("Size:") < out.index("Family:")
     # raw 块整体在 current 块之前
     assert out.index("Author (raw):") < out.index("Author (current):")
     assert out.index("URLs (raw):") < out.index("URLs (current):")

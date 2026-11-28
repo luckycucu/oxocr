@@ -32,7 +32,6 @@ LATEX_OCR_SPECS: dict[str, ModelSpec] = {
             ModelFile("decoder", "rapid-latex-ocr/decoder.onnx"),
             ModelFile("tokenizer", "rapid-latex-ocr/tokenizer.json"),
         ),
-        name_chinese="LaTeX-OCR 公式识别",
         raw_author="lukas-blecher",
         raw_author_country="Germany",  # Github 主页显示的国家
         raw_urls=("https://github.com/lukas-blecher/LaTeX-OCR","https://huggingface.co/spaces/lukbl/LaTeX-OCR"),

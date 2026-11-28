@@ -323,7 +323,6 @@ def _stem(filename: str) -> str:
 
 def _spec(
     name: str,
-    display: str,
     det: str,
     rec: str,
     languages: tuple[str, ...],
@@ -343,7 +342,6 @@ def _spec(
             ModelFile("rec", rec),
             ModelFile("cls", cls_filename),
         ),
-        name_chinese=display,
         raw_author=_RAW_AUTHOR,
         raw_author_country=_RAW_COUNTRY,
         raw_urls=_RAW_URLS,
@@ -375,12 +373,11 @@ def _spec(
     )
 
 
-def _v6_spec(size: str, display: str) -> ModelSpec:
+def _v6_spec(size: str) -> ModelSpec:
     # 参考实现的 default_models.yaml 没有 v6 cls 段，沿用 v4 的 2 类权重。
     languages = _V6_TINY_LANGS if size == "tiny" else _V6_LANGS
     return _spec(
         f"ppocrv6_{size}",
-        display,
         f"rapid-ocr/PP-OCRv6/det/PP-OCRv6_det_{size}.onnx",
         f"rapid-ocr/PP-OCRv6/rec/PP-OCRv6_rec_{size}.onnx",
         languages,
@@ -418,7 +415,6 @@ def _v45_specs(version: int, rec_table, cls_model: str) -> dict[str, ModelSpec]:
         release = _V4_DATE if version == 4 else _V5_DATE.get(lang, _V5_DATE_DEFAULT)
         out[name] = _spec(
             name,
-            f"PP-OCRv{version} {_LANG_LABEL[lang]} {size}",
             f"rapid-ocr/PP-OCRv{version}/det/ch_PP-OCRv{version}_det_{size}.onnx",
             f"rapid-ocr/PP-OCRv{version}/rec/{filename}",
             languages,
@@ -437,7 +433,6 @@ def _v3_specs() -> dict[str, ModelSpec]:
         name = f"ppocrv3_{lang}_mobile"
         out[name] = _spec(
             name,
-            f"PP-OCRv3 {_LANG_LABEL[lang]} mobile",
             "rapid-ocr/PP-OCRv3/det/multi_PP-OCRv3_det_mobile.onnx",
             f"rapid-ocr/PP-OCRv3/rec/{filename}",
             languages,
@@ -448,7 +443,6 @@ def _v3_specs() -> dict[str, ModelSpec]:
         )
     out["ppocrv3_en_mobile"] = _spec(
         "ppocrv3_en_mobile",
-        "PP-OCRv3 英文 mobile（en 检测器）",
         "rapid-ocr/PP-OCRv3/det/en_PP-OCRv3_det_mobile.onnx",
         "rapid-ocr/PP-OCRv3/rec/latin_PP-OCRv3_rec_mobile.onnx",
         ("en",),
@@ -461,9 +455,9 @@ def _v3_specs() -> dict[str, ModelSpec]:
 
 
 SPECS: dict[str, ModelSpec] = {
-    "ppocrv6_small": _v6_spec("small", "PP-OCRv6 small（默认，均衡）"),
-    "ppocrv6_tiny": _v6_spec("tiny", "PP-OCRv6 tiny（最快）"),
-    "ppocrv6_medium": _v6_spec("medium", "PP-OCRv6 medium（更准）"),
+    "ppocrv6_small": _v6_spec("small"),
+    "ppocrv6_tiny": _v6_spec("tiny"),
+    "ppocrv6_medium": _v6_spec("medium"),
     # 参考实现按 ocr_version 选 cls 形状：v5 → 80×160，v4 → 48×192。
     **_v45_specs(5, _V5_REC, "textline_ori_mobile"),
     **_v45_specs(4, _V4_REC, DEFAULT_CLS),

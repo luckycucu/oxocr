@@ -109,7 +109,7 @@ def det_file_for(spec: ModelSpec, params: Mapping[str, Any]) -> ModelFile:
     return ModelFile("det", variants[size])
 
 
-def _spec(tier: str, display: str, seglink: bool) -> ModelSpec:
+def _spec(tier: str, seglink: bool) -> ModelSpec:
     name = f"duguang_ocr_{tier}"
     size = next(iter(DET_VARIANTS[name]))
     params = dict(_SEG_PARAMS if seglink else _DB_PARAMS)
@@ -125,7 +125,6 @@ def _spec(tier: str, display: str, seglink: bool) -> ModelSpec:
             ModelFile("rec", f"duguang-ocr/{tier}/rec/model.onnx"),
             ModelFile("vocab", f"duguang-ocr/{tier}/rec/vocab.txt"),
         ),
-        name_chinese=display,
         raw_author=_RAW_AUTHOR,
         raw_author_country=_RAW_COUNTRY,
         raw_urls=meta["urls"],
@@ -153,7 +152,7 @@ def _spec(tier: str, display: str, seglink: bool) -> ModelSpec:
 
 
 DUGUANG_SPECS: dict[str, ModelSpec] = {
-    "duguang_ocr_small": _spec("small", "读光 small（轻量最快）", seglink=False),
-    "duguang_ocr_large": _spec("large", "读光 large（均衡）", seglink=False),
-    "duguang_ocr_max": _spec("max", "读光 max（效果最好）", seglink=True),
+    "duguang_ocr_small": _spec("small", seglink=False),
+    "duguang_ocr_large": _spec("large", seglink=False),
+    "duguang_ocr_max": _spec("max", seglink=True),
 }

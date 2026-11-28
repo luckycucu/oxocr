@@ -30,7 +30,7 @@ def main() -> int:
 
     print("可用模型：")
     for m in oxocr.list_models(installed_only=True):
-        print("  ", m.name, m.name_chinese)
+        print("  ", m.name)
 
     for title, image in images:
         result = oxocr.ocr(image, model=MODEL, model_dir=MODELS_DIR, mode="para")

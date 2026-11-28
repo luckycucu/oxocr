@@ -103,7 +103,6 @@ def test_builtin_specs_metadata_contract():
     from oxocr.registry.catalog import BUILTIN_SPECS
 
     for spec in BUILTIN_SPECS.values():
-        assert spec.name_chinese, spec.name
         assert spec.raw_author and spec.raw_license, spec.name
         assert spec.raw_urls and spec.raw_urls[0].startswith("http"), spec.name
         assert spec.model_type in ("text", "latex"), spec.name

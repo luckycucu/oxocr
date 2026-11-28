@@ -439,7 +439,7 @@ def _match_spec(spec, keyword: str, field: str | None) -> bool:
         fields = (field,)
     for f in fields:
         if f == "name":
-            if q in spec.name.lower() or q in spec.name_chinese.lower():
+            if q in spec.name.lower():
                 return True
         elif f == "family":
             if q in spec.family.lower():
@@ -495,7 +495,6 @@ def _cmd_models_info(args) -> int:
     rows = [
         ("Name", spec.name),
         ("Size", f"{spec.size_bytes / 1048576:.1f} MB" if spec.size_bytes else "-"),
-        ("Chinese name", spec.name_chinese or spec.name),
         ("Family", spec.family),
         ("Type", spec.model_type),
         ("Languages", ", ".join(spec.languages) or "-"),

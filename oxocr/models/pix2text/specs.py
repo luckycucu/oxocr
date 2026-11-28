@@ -40,7 +40,6 @@ _FILES = (
 def _spec(
     name: str,
     dirname: str,
-    display: str,
     *,
     raw_model_id: str,
     raw_release_date: date | None,
@@ -55,7 +54,6 @@ def _spec(
         family="pix2text",
         impl=_IMPL,
         files=tuple(ModelFile(role, f"{dirname}/{filename}") for role, filename in _FILES),
-        name_chinese=display,
         raw_author=_RAW_AUTHOR,
         raw_author_country=_RAW_COUNTRY,
         raw_urls=(_RAW_GITHUB, f"https://huggingface.co/{raw_model_id}"),
@@ -86,7 +84,6 @@ MFR_SPECS: dict[str, ModelSpec] = {
     "pix2text_mfr": _spec(
         "pix2text_mfr",
         "pix2text-mfr",
-        "Pix2Text 公式识别",
         raw_model_id="breezedeus/pix2text-mfr",
         raw_release_date=date(2024, 2, 12),  # huggingface release date
         size_bytes=117655644,
@@ -94,7 +91,6 @@ MFR_SPECS: dict[str, ModelSpec] = {
     "pix2text_mfr_1.5": _spec(
         "pix2text_mfr_1.5",
         "pix2text-mfr-1.5",
-        "Pix2Text 公式识别 1.5",
         raw_model_id="breezedeus/pix2text-mfr-1.5",
         raw_release_date=date(2025, 7, 7),
         size_bytes=119651764,
@@ -102,7 +98,6 @@ MFR_SPECS: dict[str, ModelSpec] = {
     "pix2text_mfr_quantized": _spec(
         "pix2text_mfr_quantized",
         "pix2text-mfr-quantized",
-        "Pix2Text 公式识别（int8 量化）",
         raw_model_id="breezedeus/pix2text-mfr",
         raw_release_date=date(2024, 2, 12),
         size_bytes=53241851,

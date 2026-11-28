@@ -177,7 +177,6 @@ def list_models(
             ModelInfo(
                 name=spec.name,
                 family=spec.family,
-                name_chinese=spec.name_chinese or spec.name,
                 languages=spec.languages,
                 installed=installed,
                 downloadable=(

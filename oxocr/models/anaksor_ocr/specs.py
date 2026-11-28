@@ -46,7 +46,6 @@ ANAKSOR_SPECS: dict[str, ModelSpec] = {
                 size=645,
             ),
         ),
-        name_chinese="anaksor 高棉语 OCR（KM+EN）",
         raw_author="Sokheng Din",
         raw_author_country="France",
         raw_urls=(

@@ -48,7 +48,6 @@ OPENTHAI_SPECS: dict[str, ModelSpec] = {
                 size=1783,
             ),
         ),
-        name_chinese="OpenThai 泰语 OCR（TH+EN）",
         raw_author="iApp Technology (OpenThai / AIEAT)",
         raw_author_country="Thailand",
         raw_urls=("https://iapp.co.th/en/blog/openthai2p0-ocr-how-to-run",),
