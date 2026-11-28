@@ -478,37 +478,54 @@ def _cmd_models_info(args) -> int:
     model_dir = resolve_model_dir(args.model_dir)
     info = next(m for m in oxocr.list_models(model_dir=model_dir)
                 if m.name == spec.name)
-    cap = spec.capabilities
-    flags = [k for k in ("detection", "recognition", "angle_classification",
-                         "char_boxes", "own_preprocess", "own_postprocess")
-             if getattr(cap, k)]
     arch = ", ".join(f"{k}={v}" for k, v in spec.model_architecture.items()) or "-"
-    urls = "\n" + "\n".join(f"{'':<18}{u}" for u in spec.urls) if spec.urls else "-"
+    defaults = ", ".join(
+        f"{k}={v}" if isinstance(v, str) else f"{k}={v!r}"
+        for k, v in spec.defaults.items()
+    ) or "-"
+    model_ids = ", ".join(f"{k}={v}" for k, v in spec.raw_model_ids.items()) or "-"
+
+    def urls(urls: tuple[str, ...] | None) -> str:
+        if not urls:
+            return "-"
+        return "\n" + "\n".join(f"{'':<20}{u}" for u in urls)
+
+    # raw_*（原始上游）与 current_*（oxocr 分发渠道）不合并回退：
+    # raw 一组、current 一组各自完整显示，缺失显示 "-"；remark 说明 current_* 的口径
     rows = [
         ("Name", spec.name),
+        ("Size", f"{spec.size_bytes / 1048576:.1f} MB" if spec.size_bytes else "-"),
         ("Chinese name", spec.name_chinese or spec.name),
         ("Family", spec.family),
         ("Type", spec.model_type),
         ("Languages", ", ".join(spec.languages) or "-"),
         ("Languages (zh)", ", ".join(spec.languages_chinese) or "-"),
-        ("Author", spec.author or "-"),
-        ("Country", spec.author_country or "-"),
-        ("Release date", spec.release_date.isoformat() if spec.release_date else "-"),
+        ("Languages (en)", ", ".join(spec.languages_english) or "-"),
+        ("Author (raw)", spec.raw_author or "-"),
+        ("Country (raw)", spec.raw_author_country or "-"),
+        ("Released (raw)",
+         spec.raw_release_date.isoformat() if spec.raw_release_date else "-"),
+        ("License (raw)", spec.raw_license or "-"),
+        ("URLs (raw)", urls(spec.raw_urls)),
+        ("Author (current)", spec.current_author or "-"),
+        ("Country (current)", spec.current_author_country or "-"),
+        ("Released (current)",
+         spec.current_release_date.isoformat() if spec.current_release_date else "-"),
+        ("License (current)", spec.current_license or "-"),
+        ("URLs (current)", urls(spec.current_urls)),
         ("Remark", spec.remark or "-"),
-        ("License", spec.license or "-"),
         ("Commercial use", spec.commercial_use),
         ("Star rating", str(spec.star_rating)),
-        ("Size", f"{spec.size_bytes / 1048576:.1f} MB" if spec.size_bytes else "-"),
         ("Architecture", arch),
+        ("Model IDs (raw)", model_ids),
+        ("Impl", spec.impl or "-"),
+        ("Defaults", defaults),
         ("Installed", "yes" if info.installed else "no"),
         ("Downloadable", "yes" if info.downloadable else "no"),
         ("Model dir", str(model_dir)),
-        ("Requires", ", ".join(spec.requires) or "-"),
-        ("Capabilities", f"{', '.join(flags) or '-'} (backend: {cap.backend})"),
-        ("URLs", urls),
     ]
     for label, value in rows:
-        print(f"{label + ':':<18}{value}")
+        print(f"{label + ':':<20}{value}")
     print("Files:")
     for f in spec.files:
         mark = "V" if Path(info.paths[f.role]).is_file() else "X"

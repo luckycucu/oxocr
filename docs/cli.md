@@ -123,7 +123,10 @@ $ oxocr ls --lang zh
 
 ## models info / inspect
 
-`info` / `inspect NAME`：输出模型名、家族、语种、安装状态、能力、文件清单等；
+`info` / `inspect NAME`：完整显示模型 spec 字段：名称/大小/家族/语种，
+原始（raw，上游权重）与当前（current，oxocr 分发渠道）的作者/国家/发布日期/许可/链接
+按 raw 一组、current 一组完整显示（不合并回退，缺失显示 `-`），
+其余含备注、商用、评分、架构、原始模型 ID、实现路径、默认参数、安装状态、文件清单；
 安装状态按 `-D/--model-dir` 指定的目录计算。`-D/--model-dir`、`--debug` 同上。
 
 ## models search

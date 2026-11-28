@@ -671,13 +671,44 @@ def test_models_info(argv, tmp_path, capsys):
     out = capsys.readouterr().out
     assert "ppocrv6_small" in out
     assert "Family:" in out
-    assert "Installed:        no" in out
+    assert "Installed:          no" in out
     assert "Files:" in out
 
 
 def test_models_info_installed(models_dir, capsys):
     assert main(["inspect", "ppocrv6_small", "-D", str(models_dir)]) == 0
-    assert "Installed:        yes" in capsys.readouterr().out
+    assert "Installed:          yes" in capsys.readouterr().out
+
+
+def test_models_info_full_spec(capsys):
+    # spec 字段完整显示：原始与当前作者/日期/许可/链接不合并，raw 一组、current 一组
+    assert main(["inspect", "ppocrv6_small"]) == 0
+    out = capsys.readouterr().out
+    for label in ("Name:", "Size:", "Chinese name:", "Type:", "Languages (en):",
+                  "Author (raw):", "Country (raw):", "Released (raw):",
+                  "License (raw):", "URLs (raw):",
+                  "Author (current):", "Released (current):",
+                  "License (current):", "URLs (current):",
+                  "Model IDs (raw):", "Impl:", "Defaults:", "Remark:"):
+        assert label in out
+    assert "PaddlePaddle" in out  # 原始作者
+    assert "RapidAI" in out  # 当前作者
+    assert "2026-06-18" in out  # current_release_date
+    # Size 紧跟 Name 之后
+    assert out.index("Name:") < out.index("Size:") < out.index("Chinese name:")
+    # raw 块整体在 current 块之前
+    assert out.index("Author (raw):") < out.index("Author (current):")
+    assert out.index("URLs (raw):") < out.index("URLs (current):")
+
+
+def test_models_info_raw_without_current(capsys):
+    # 无 current_* 的模型：current 行显示 "-"，raw 行照常显示
+    assert main(["inspect", "indra_ocr_math"]) == 0
+    out = capsys.readouterr().out
+    assert "Author (raw):" in out
+    assert "Author (current):   -" in out
+    assert "Released (current): -" in out
+    assert "URLs (current):     -" in out
 
 
 def test_models_info_unknown(capsys):
