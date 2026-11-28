@@ -111,6 +111,8 @@ class ModelSpec:
     current_urls: tuple[str, ...] | None = None
     current_release_date: date | None = None
     current_license: str | None = None
+    # 自由备注：说明元数据口径（如 current_* 日期的来源），无则留空
+    remark: str = ""
     model_type: str = "text"  # "text" | "latex"
     languages: tuple[str, ...] = ()
     languages_chinese: tuple[str, ...] = ()
@@ -166,6 +168,7 @@ class ModelSpec:
                 self.current_release_date.isoformat() if self.current_release_date else None
             ),
             "current_license": self.current_license,
+            "remark": self.remark,
             "model_type": self.model_type,
             "languages": list(self.languages),
             "languages_chinese": list(self.languages_chinese),
@@ -206,6 +209,7 @@ class ModelSpec:
             ),
             current_release_date=_date("current_release_date"),
             current_license=data.get("current_license"),
+            remark=str(data.get("remark", "")),
             model_type=str(data.get("model_type", "text")),
             languages=tuple(data.get("languages", ())),
             languages_chinese=tuple(data.get("languages_chinese", ())),

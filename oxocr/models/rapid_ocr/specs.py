@@ -249,6 +249,55 @@ _STAR_RATING = {
     "ppocrv4_ch_doc_server": 4,
 }
 
+# 当前 ONNX 权重在 RapidAI 渠道的首次开源时间（写入 current_release_date，按 rec 权重计）。
+# v4 中文 mobile/server 最早经 HuggingFace SWHL/RapidOCR 公开（2024-04-13 "Upload 25 files"，
+# 与 ModelScope 现行文件字节一致，故不取 ModelScope 较晚的上传日）；
+# 其余以 ModelScope RapidAI/RapidOCR 仓库 git 首次提交为准（时区 UTC+8）：
+# v3 全部 rec 与 v4 小语种 rec=2025-02-08、ch_doc=2025-05-14、v5 det=2025-05-26、
+# v5 rec：ch=2025-05-30、latin/eslav/korean=2025-07-27、en/el/th=2025-09-06、
+# arabic/cyrillic/devanagari/ta/te=2025-12-23；v6 det=2026-06-17、rec=2026-06-18。
+# 2026-04-07 的批量重命名内容不变，日期追溯至首次上传；cls 为家族共用辅助权重，不参与计算。
+_CUR_DATES = {
+    "ppocrv6_small": date(2026, 6, 18),
+    "ppocrv6_tiny": date(2026, 6, 18),
+    "ppocrv6_medium": date(2026, 6, 18),
+    "ppocrv5_ch_mobile": date(2025, 5, 30),
+    "ppocrv5_ch_server": date(2025, 5, 30),
+    "ppocrv5_en_mobile": date(2025, 9, 6),
+    "ppocrv5_latin_mobile": date(2025, 7, 27),
+    "ppocrv5_cyrillic_mobile": date(2025, 12, 23),
+    "ppocrv5_eslav_mobile": date(2025, 7, 27),
+    "ppocrv5_arabic_mobile": date(2025, 12, 23),
+    "ppocrv5_devanagari_mobile": date(2025, 12, 23),
+    "ppocrv5_el_mobile": date(2025, 9, 6),
+    "ppocrv5_korean_mobile": date(2025, 7, 27),
+    "ppocrv5_ta_mobile": date(2025, 12, 23),
+    "ppocrv5_te_mobile": date(2025, 12, 23),
+    "ppocrv5_th_mobile": date(2025, 9, 6),
+    "ppocrv4_ch_mobile": date(2024, 4, 13),
+    "ppocrv4_ch_server": date(2024, 4, 13),
+    "ppocrv4_ch_doc_server": date(2025, 5, 14),
+    "ppocrv4_en_mobile": date(2025, 2, 8),
+    "ppocrv4_japan_mobile": date(2025, 2, 8),
+    "ppocrv4_korean_mobile": date(2025, 2, 8),
+    "ppocrv4_arabic_mobile": date(2025, 2, 8),
+    "ppocrv4_devanagari_mobile": date(2025, 2, 8),
+    "ppocrv4_ka_mobile": date(2025, 2, 8),
+    "ppocrv4_ta_mobile": date(2025, 2, 8),
+    "ppocrv4_te_mobile": date(2025, 2, 8),
+    "ppocrv3_latin_mobile": date(2025, 2, 8),
+    "ppocrv3_chinese_cht_mobile": date(2025, 2, 8),
+    "ppocrv3_cyrillic_mobile": date(2025, 2, 8),
+    "ppocrv3_en_mobile": date(2025, 2, 8),
+}
+
+# 备注当前开源时间的来源，避免误解为原始（PaddlePaddle）发布时间或仓库创建时间。
+_CUR_REMARK = (
+    "current_release_date 取 RapidAI 转换发布的 ONNX 权重首次开源时间（按 rec 计）："
+    "v4 中文 mobile/server 取 HuggingFace SWHL/RapidOCR 上传日；"
+    "其余取 ModelScope RapidAI/RapidOCR 仓库开源时间。"
+)
+
 
 def cls_variant(name: str, context: str) -> ClsVariant:
     if name not in CLS_MODELS:
@@ -310,8 +359,9 @@ def _spec(
         current_author=_CUR_AUTHOR,
         current_author_country=_CUR_COUNTRY,
         current_urls=_CUR_URLS,
-        current_release_date=None,
+        current_release_date=_CUR_DATES[name],
         current_license=_RAW_LICENSE,
+        remark=_CUR_REMARK,
         model_type="text",
         languages=languages,
         languages_chinese=zh,

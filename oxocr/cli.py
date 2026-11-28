@@ -494,6 +494,7 @@ def _cmd_models_info(args) -> int:
         ("Author", spec.author or "-"),
         ("Country", spec.author_country or "-"),
         ("Release date", spec.release_date.isoformat() if spec.release_date else "-"),
+        ("Remark", spec.remark or "-"),
         ("License", spec.license or "-"),
         ("Commercial use", spec.commercial_use),
         ("Star rating", str(spec.star_rating)),
