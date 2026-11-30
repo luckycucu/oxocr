@@ -1,6 +1,8 @@
 """模型下载：源优先级/回退、force、离线、幂等、progress 与 CLI（mock hub，无网络）。"""
 from __future__ import annotations
 
+import hashlib
+import logging
 from pathlib import Path
 
 import oxocr
@@ -11,11 +13,21 @@ from oxocr.models.base import ModelFile, ModelSpec
 from oxocr.registry import download, registry
 
 
+FAKE_SHA = hashlib.sha256(b"fake-weight").hexdigest()
+
+
 @pytest.fixture(autouse=True)
 def online(monkeypatch):
     # conftest 全局 OXOCR_OFFLINE=1，下载用例默认解除
     monkeypatch.setenv("OXOCR_OFFLINE", "0")
     monkeypatch.delenv("OXOCR_DOWNLOAD_SOURCE", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def stub_meta(monkeypatch):
+    # 默认屏蔽真实元数据拉取（无网络）；校验相关用例自行覆盖 _FETCH_META
+    for src in ("modelscope", "huggingface"):
+        monkeypatch.setitem(download._FETCH_META, src, lambda repo: {})
 
 
 def _fake(calls, fail_on=()):
@@ -303,6 +315,99 @@ def test_ppocr_cls_not_a_catalog_model(tmp_path):
     assert all(m.name != "ppocr_cls" for m in oxocr.list_models(model_dir=tmp_path))
     with pytest.raises(ModelNotFoundError):
         oxocr.get_model_spec("ppocr_cls")
+
+
+# ---------------- 下载后 sha256/大小校验 ----------------
+
+def _meta_stub(monkeypatch, src, size=11, sha=FAKE_SHA):
+    """以 ppocrv6_tiny 全部文件为键返回校验清单（fake 字节恰为 11 字节）。"""
+    spec = registry.resolve_spec("ppocrv6_tiny")
+    monkeypatch.setitem(
+        download._FETCH_META, src,
+        lambda repo: {f.filename: download._FileMeta(size, sha) for f in spec.files},
+    )
+
+
+def test_verify_sha256_ok(hub, monkeypatch, tmp_path):
+    _meta_stub(monkeypatch, "modelscope")
+    paths = oxocr.download_model("ppocrv6_tiny", model_dir=tmp_path)
+    assert all(p.is_file() for p in paths.values())
+    assert hub["huggingface"] == []  # 校验通过，不回退
+
+
+def test_verify_mismatch_falls_back(hub, monkeypatch, tmp_path):
+    _meta_stub(monkeypatch, "modelscope", sha="0" * 64)
+    _meta_stub(monkeypatch, "huggingface")
+    paths = oxocr.download_model("ppocrv6_tiny", model_dir=tmp_path)
+    assert all(p.is_file() for p in paths.values())
+    assert len(hub["modelscope"]) == 2  # 首个权重校验失败即停（config.json + 1 个权重）
+    assert len(hub["huggingface"]) == 4  # 回退 HF 重下并校验通过
+
+
+def test_verify_mismatch_both_sources_fail(hub, monkeypatch, tmp_path):
+    for src in ("modelscope", "huggingface"):
+        _meta_stub(monkeypatch, src, sha="0" * 64)
+    with pytest.raises(ModelDownloadError) as e:
+        oxocr.download_model("ppocrv6_tiny", model_dir=tmp_path)
+    assert "文件校验失败" in str(e.value)
+    spec = registry.resolve_spec("ppocrv6_tiny")
+    # 坏文件不残留：否则回退源会跳过下载、坏文件永久躲过校验
+    assert not any((tmp_path / f.filename).exists() for f in spec.files)
+
+
+def test_verify_size_only_ok(hub, monkeypatch, tmp_path):
+    # 非 LFS 小文件：无 sha256，退化为比对大小（fake 字节恰为 11 字节）
+    _meta_stub(monkeypatch, "modelscope", sha=None)
+    paths = oxocr.download_model("ppocrv6_tiny", model_dir=tmp_path)
+    assert all(p.is_file() for p in paths.values())
+
+
+def test_verify_size_mismatch_falls_back(hub, monkeypatch, tmp_path):
+    _meta_stub(monkeypatch, "modelscope", size=999, sha=None)
+    _meta_stub(monkeypatch, "huggingface", sha=None)
+    paths = oxocr.download_model("ppocrv6_tiny", model_dir=tmp_path)
+    assert all(p.is_file() for p in paths.values())
+    assert len(hub["huggingface"]) == 4
+
+
+def test_meta_fetch_failure_continues(hub, monkeypatch, tmp_path, caplog):
+    def boom(repo):
+        raise RuntimeError("api down")
+
+    monkeypatch.setitem(download._FETCH_META, "modelscope", boom)
+    with caplog.at_level(logging.WARNING, logger="oxocr.download"):
+        paths = oxocr.download_model("ppocrv6_tiny", model_dir=tmp_path)
+    assert all(p.is_file() for p in paths.values())
+    assert any("不做校验" in r.getMessage() for r in caplog.records)
+
+
+def test_progress_uses_fetched_size(hub, monkeypatch, tmp_path):
+    _meta_stub(monkeypatch, "modelscope", size=12345)
+    events: list = []
+    oxocr.download_model(
+        "ppocrv6_tiny", model_dir=tmp_path,
+        progress=lambda name, done, total: events.append((name, done, total)),
+    )
+    assert len(events) == 2 * len(registry.resolve_spec("ppocrv6_tiny").files)
+    assert all(total == 12345 for _, _, total in events)
+
+
+def test_no_meta_fetch_when_all_present(hub, monkeypatch, tmp_path):
+    spec = registry.resolve_spec("ppocrv6_tiny")
+    for f in spec.files:
+        path = tmp_path / f.filename
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"x")
+    fetch_calls: list = []
+
+    def record(repo):
+        fetch_calls.append(repo)
+        return {}
+
+    for src in ("modelscope", "huggingface"):
+        monkeypatch.setitem(download._FETCH_META, src, record)
+    oxocr.download_model("ppocrv6_tiny", model_dir=tmp_path)
+    assert fetch_calls == [] and hub["modelscope"] == [] and hub["huggingface"] == []
 
 
 # ---------------- CLI ----------------

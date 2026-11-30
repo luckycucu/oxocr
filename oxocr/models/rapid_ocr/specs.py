@@ -6,7 +6,8 @@ cls 则按模型区分输入形状（v2.0 为 3×48×192，textline_ori 为固�
 
 新增组合 = 往下面的表里加一行；文件路径相对 model_dir，权重统一置于 rapid-ocr/ 下。
 权重经 hub 仓库下载（ModelScope 优先，HuggingFace 兜底），仓库内路径与 files.filename
-一致；不校验 sha256（仓库文件可能更新，发版后哈希无法跟随）。
+一致；规格不硬编码 sha256（仓库文件可能更新，发版后哈希无法跟随），校验由
+下载层拉取 hub 实时清单完成。
 
 元数据（作者/许可/语言/架构等）按 docs/模型信息字段.md 填写：
 原始作者为百度飞桨 PaddlePaddle，当前 ONNX 权重由 RapidAI/RapidOCR 转换发布；

@@ -1,7 +1,6 @@
 # oxocr CLI
 
 Docker 风格命令行：`oxocr <COMMAND> <ACTION> [OPTIONS]`。
-旧式扁平调用（`oxocr img.png --model ...`）与 `--list-models` **已移除**，需改用子命令写法。
 
 ## 命令树
 
@@ -50,9 +49,7 @@ models ACTION:
 
 ## run 可视化（--vis）
 
-`--vis PATH` 在识别之余把检测框与识别文字画到图上并保存到 PATH
-（PNG/JPG 等，格式按扩展名），纯 Pillow + numpy 实现，无 OpenCV 依赖。
-stdout 仍只输出识别结果（便于管道），保存提示输出到 stderr。
+`--vis PATH` 可视化OCR识别结果。
 
 | `--vis-mode` | 效果                                                                                    |
 | -------------- | --------------------------------------------------------------------------------------- |
@@ -123,10 +120,14 @@ $ oxocr ls --lang zh
 
 ## models info / inspect
 
-`info` / `inspect NAME`：完整显示模型 spec 字段，顺序为：名称/大小/商用/家族/语种，
-原始（raw，上游权重）与当前（current，oxocr 分发渠道）的作者/国家/发布日期/许可/链接
-按 raw 一组、current 一组完整显示（不合并回退，缺失显示 `-`），
-随后安装状态，末段固定为评分/实现路径/原始模型 ID/架构/默认参数/备注，最后文件清单；
+`info` / `inspect NAME`：完整显示模型 spec 字段，顺序为：
+
+```
+名称/大小/商用/家族/语种，
+原始（raw，上游权重）与当前（current，oxocr 分发渠道）的作者/国家/发布日期/许可/链接，
+安装状态，末段固定为评分/实现路径/原始模型 ID/架构/默认参数/备注，最后文件清单；
+```
+
 安装状态按 `-D/--model-dir` 指定的目录计算。`-D/--model-dir`、`--debug` 同上。
 
 ## models search
@@ -164,7 +165,6 @@ oxocr search zh                 # 支持中文（zh/zh_tw）的模型
 oxocr search 中文                # 按中文语言名匹配，结果同上
 oxocr search chinese            # 按英文语言名匹配
 oxocr search ppocrv6 -f name    # 只查名称 → ppocrv6_tiny/small/medium
-oxocr search 读光 -f name        # 中文名命中 → duguang_ocr_*
 oxocr search latex -f lang      # 公式识别模型
 oxocr search indra -f family    # indra_ocr 全家族
 oxocr search zh -i --sort size  # 已安装 + 支持中文，按大小降序
@@ -174,7 +174,7 @@ oxocr search zh -i --sort size  # 已安装 + 支持中文，按大小降序
 
 `oxocr models download NAME`（别名 `pull`，顶层简写 `oxocr download NAME`）：
 从 hub 仓库逐文件下载模型权重到模型根目录，**ModelScope 优先，失败自动回退 HuggingFace**。
-已存在的文件跳过（幂等），下载完成打印各角色文件路径；失败 stderr 输出 `错误: ...`，退出码 1。
+已存在的文件跳过，下载完成打印各角色文件路径；失败 stderr 输出 `错误: ...`，退出码 1。
 
 | 选项                    | 说明                                   | 默认                                     |
 | ----------------------- | -------------------------------------- | ---------------------------------------- |
@@ -199,7 +199,10 @@ oxocr pull ppocr_cls                               # 下载全部方向分类权
   仓库内文件路径与模型清单相对路径一致
 - 失败重试：ModelScope 3 次（`MODELSCOPE_DOWNLOAD_MAX_RETRIES`，尊重用户显式值）；
   HuggingFace 由库内置（5 次，无公开配置项）
-- **不校验 sha256**：仓库文件可能更新，包发版后硬编码哈希无法跟随
+- **下载后校验**：下载前从当前源拉取逐文件 sha256/大小清单（ModelScope
+  `list_repo_files`、HuggingFace `model_info files_metadata`），下载完成后比对，
+  不符则删除坏文件并回退另一源；清单拉取失败仅警告，本轮跳过校验。sha256 仅
+  LFS 权重文件提供，其余文件退化为比对大小
 - `OXOCR_OFFLINE=1` 时禁止联网，缺文件直接报错
 - HuggingFace 镜像可用 `HF_ENDPOINT` 环境变量（huggingface_hub 原生支持）
 - 推理（`run`）**不会自动下载**，缺权重时报错并提示期望路径

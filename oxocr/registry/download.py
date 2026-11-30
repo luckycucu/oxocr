@@ -3,7 +3,9 @@
 逐文件下载到 model_dir（不走 hub 缓存）：ModelScope 优先，失败回退 HuggingFace，
 source 参数 / OXOCR_DOWNLOAD_SOURCE 可强制单源。OXOCR_OFFLINE=1 禁止任何网络行为。
 ModelScope 失败重试 3 次；HuggingFace 重试次数由库内置（5 次，无公开配置项）。
-现阶段不校验 sha256：仓库文件可能更新，包发版后硬编码哈希无法跟随。
+下载前向当前源拉取逐文件清单（LFS 权重含 sha256，所有文件含大小），下载完成后
+校验，不符则删文件并按源回退；清单拉取失败仅警告，本轮跳过校验。哈希取自 hub
+实时清单而非硬编码，仓库更新可跟随；已存在的文件不校验（可能被用户手动放置）。
 HuggingFace 按 config.json 的请求计下载量：每个源实际下载权重前，都会向该源
 仓库根目录额外请求一次 config.json（尽力而为，失败不影响下载）。
 """
@@ -14,7 +16,7 @@ import logging
 import os
 from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from oxocr.errors import ChecksumMismatchError, MissingDependencyError, ModelDownloadError
 
@@ -88,9 +90,13 @@ def _leave_tqdm(base: type) -> type:
     return LeaveTqdm
 
 
-def _download_modelscope(repo: str, filename: str, directory: Path, force: bool) -> None:
+def _prepare_modelscope() -> None:
     # 库在导入时读取该环境变量（默认 5），须在首次导入前设置；尊重用户显式值
     os.environ.setdefault("MODELSCOPE_DOWNLOAD_MAX_RETRIES", "3")
+
+
+def _download_modelscope(repo: str, filename: str, directory: Path, force: bool) -> None:
+    _prepare_modelscope()
     try:
         import modelscope_hub._download as _ms_download
         from modelscope_hub import HubApi
@@ -115,6 +121,78 @@ def _download_huggingface(repo: str, filename: str, directory: Path, force: bool
 
 
 _DOWNLOADERS = {"modelscope": _download_modelscope, "huggingface": _download_huggingface}
+
+
+class _FileMeta(NamedTuple):
+    """hub 清单中单文件的校验信息：sha256 仅 LFS 权重文件提供，size 各文件均有。"""
+
+    size: int | None = None
+    sha256: str | None = None
+
+
+def _fetch_meta_modelscope(repo: str) -> dict[str, _FileMeta]:
+    _prepare_modelscope()
+    try:
+        from modelscope_hub import HubApi
+    except ImportError as e:
+        raise MissingDependencyError("modelscope-hub") from e
+    # compat 层的 get_model_files 会丢弃 Sha256 字段，必须走 list_repo_files；
+    # size=0 的条目不可信（目录占位，或 LICENSE 型空内容哈希），跳过校验
+    return {
+        f.path: _FileMeta(f.size, f.sha256) if f.size else _FileMeta()
+        for f in HubApi().list_repo_files(repo, "model")
+    }
+
+
+def _fetch_meta_huggingface(repo: str) -> dict[str, _FileMeta]:
+    try:
+        from huggingface_hub import HfApi
+    except ImportError as e:
+        raise MissingDependencyError("huggingface-hub") from e
+    info = HfApi().model_info(repo, files_metadata=True, timeout=10.0)
+    meta: dict[str, _FileMeta] = {}
+    for s in info.siblings:
+        lfs = getattr(s, "lfs", None)
+        # 0.x 的 lfs 是裸 dict（"sha256" 键），2.x 是 dict 子类数据类（.sha256 属性）
+        sha = getattr(lfs, "sha256", None)
+        if sha is None and isinstance(lfs, dict):
+            sha = lfs.get("sha256")
+        meta[s.rfilename] = _FileMeta(s.size, sha)
+    return meta
+
+
+_FETCH_META = {"modelscope": _fetch_meta_modelscope, "huggingface": _fetch_meta_huggingface}
+
+
+def _fetch_meta(src: str, repo: str) -> dict[str, _FileMeta] | None:
+    """尽力拉取该源仓库的逐文件校验清单；失败警告并返回 None（本轮不校验）。"""
+    try:
+        return _FETCH_META[src](repo)
+    except Exception as e:
+        logger.warning("获取 %s 仓库文件清单失败，本轮下载将不做校验: %s", src, e)
+        return None
+
+
+def _verify_downloaded(path: Path, meta: _FileMeta) -> None:
+    """校验刚下载的文件：sha256 优先，无 sha256（非 LFS 小文件）退化为比对大小。
+
+    校验失败先删坏文件再抛：回退源对已存在文件可能直接跳过下载，残留坏文件
+    会永久躲过校验。
+    """
+    if meta.sha256:
+        try:
+            verify_sha256(path, meta.sha256)
+        except ChecksumMismatchError:
+            path.unlink(missing_ok=True)
+            raise
+        return
+    if meta.size:
+        actual = path.stat().st_size if path.is_file() else 0
+        if actual != meta.size:
+            path.unlink(missing_ok=True)
+            raise ModelDownloadError(
+                f"文件大小校验失败: {path}\n  期望 {meta.size} 字节, 实际 {actual} 字节"
+            )
 
 
 def _fetch_config(src: str, repo: str, directory: Path) -> None:
@@ -181,13 +259,18 @@ def download_model(
         if not remaining:
             break
         _fetch_config(src, repos[src], directory)
+        meta_map = _fetch_meta(src, repos[src])
         try:
             for f in list(remaining):
+                meta = (meta_map or {}).get(f.filename)
+                total = (meta.size if meta and meta.size else f.size) or 0
                 if progress:
-                    progress(f.filename, 0, f.size or 0)
+                    progress(f.filename, 0, total)
                 _DOWNLOADERS[src](repos[src], f.filename, directory, force)
+                if meta:
+                    _verify_downloaded(directory / f.filename, meta)
                 if progress:
-                    progress(f.filename, f.size or 0, f.size or 0)
+                    progress(f.filename, total, total)
                 if (directory / f.filename).is_file():
                     remaining.remove(f)
         except Exception as e:
