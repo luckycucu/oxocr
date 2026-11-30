@@ -58,22 +58,60 @@ def _resolve_source(source: str | None) -> str:
     return value
 
 
+def _leave_tqdm(base: type) -> type:
+    """进度条子类：强制 leave=True 保留完成条，xet 传输条补显示百分比与总量。
+
+    huggingface_hub 默认就是 leave=True，传参只为固化行为；
+    modelscope_hub 分块下载写死 leave=False（其 _download.py），下完即清行，
+    且 API 无开关，只能替换其模块级 tqdm 名字（注意：进程内全局生效）。
+    """
+    class LeaveTqdm(base):
+        def __init__(self, *args, **kwargs):
+            kwargs["leave"] = True
+            # hf 的 desc 含仓库路径（可能已被 hf 预截成 "xxx(…)"）：取末段文件名
+            # 并去掉截断标记，窄终端也不再截断；ModelScope 的 "Downloading [路径]"
+            # 带方括号，跳过以免截出残缺括号
+            desc = kwargs.get("desc")
+            if isinstance(desc, str) and "/" in desc and "[" not in desc:
+                head, sep, tail = desc.partition(": ")
+                head = head.rpartition("/")[2].replace("(…)", "")
+                kwargs["desc"] = head + sep + tail
+            super().__init__(*args, **kwargs)
+            # xet 传输条（XET_TRANSFER_BAR_FORMAT）刻意省略总量/百分比（去重压缩
+            # 传输量不可预知）——补回：total 以文件大小起步，实际超出时 hf 会动态
+            # 放大，结束时贴齐 n，稳定停在 100%
+            fmt = getattr(self, "bar_format", None)
+            if fmt and "{total_fmt" not in fmt and "{percentage" not in fmt:
+                self.bar_format = "{desc}: {percentage:3.0f}%|{bar}| {n_fmt}/{total_fmt}B{postfix:>12}"
+
+    LeaveTqdm._oxocr_patched = True  # type: ignore[attr-defined]
+    return LeaveTqdm
+
+
 def _download_modelscope(repo: str, filename: str, directory: Path, force: bool) -> None:
     # 库在导入时读取该环境变量（默认 5），须在首次导入前设置；尊重用户显式值
     os.environ.setdefault("MODELSCOPE_DOWNLOAD_MAX_RETRIES", "3")
     try:
+        import modelscope_hub._download as _ms_download
         from modelscope_hub import HubApi
     except ImportError as e:
         raise MissingDependencyError("modelscope-hub") from e
+    if not getattr(_ms_download.tqdm, "_oxocr_patched", False):
+        _ms_download.tqdm = _leave_tqdm(_ms_download.tqdm)
     HubApi().download_file(repo, "model", filename, local_dir=directory, force=force)
 
 
 def _download_huggingface(repo: str, filename: str, directory: Path, force: bool) -> None:
     try:
         from huggingface_hub import hf_hub_download
+        from huggingface_hub.utils.tqdm import tqdm as _hf_tqdm
     except ImportError as e:
         raise MissingDependencyError("huggingface-hub") from e
-    hf_hub_download(repo_id=repo, filename=filename, local_dir=directory, force_download=force)
+
+    hf_hub_download(
+        repo_id=repo, filename=filename, local_dir=directory, force_download=force,
+        tqdm_class=_leave_tqdm(_hf_tqdm),
+    )
 
 
 _DOWNLOADERS = {"modelscope": _download_modelscope, "huggingface": _download_huggingface}

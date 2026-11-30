@@ -2,7 +2,7 @@
 
 运行：
     python download_model.py [MODEL] [--source auto|modelscope|huggingface] [--force]
-    python download_model.py --force
+    python download_model.py ppocrv6_tiny --force --source huggingface
 MODEL 默认 ppocrv6_tiny；下载目录默认 test/models（与离线脚本共用）。
 """
 from __future__ import annotations
@@ -28,12 +28,10 @@ def main() -> int:
     print(f"可用模型：{', '.join(m.name for m in oxocr.list_models())}")
     print(f"\n下载 {args.model} -> {args.model_dir}（source={args.source or 'auto'}）")
     try:
+        # 不传 progress：spec 未配 size，自研回调只有 0/0，无信息量；
+        # hub 库自带的原始进度条（HF tqdm 等）会直接打印，保持透传即可
         files = oxocr.download_model(
-            args.model,
-            model_dir=args.model_dir,
-            force=args.force,
-            source=args.source,
-            progress=lambda name, done, total: print(f"  {name}: {done}/{total}"),
+            args.model, model_dir=args.model_dir, force=args.force, source=args.source,
         )
     except Exception as e:
         print(f"下载失败：{e}", file=sys.stderr)
