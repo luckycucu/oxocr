@@ -154,6 +154,7 @@ def test_force_redownloads_all(hub, tmp_path):
     oxocr.download_model("ppocrv6_tiny", model_dir=tmp_path, force=True)
     assert len(hub["modelscope"]) == 4  # config.json + 3 个权重
     assert all(c["force"] is True for c in hub["modelscope"])
+    assert hub["huggingface"] == []  # force 只重下一遍，不在第二源重复
 
 
 # ---------------- config.json 下载统计 ----------------

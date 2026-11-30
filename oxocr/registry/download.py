@@ -136,18 +136,22 @@ def download_model(
         )
 
     errors: list[str] = []
+    # 本轮待下载清单：force 下文件本就在磁盘上，不能用 is_file() 判断进度，
+    # 须逐个剔除已成功的文件，否则 auto 会在第二源全量重下
+    remaining = list(targets)
     for src in usable:
-        pending = [f for f in targets if force or not (directory / f.filename).is_file()]
-        if not pending:
+        if not remaining:
             break
         _fetch_config(src, repos[src], directory)
         try:
-            for f in pending:
+            for f in list(remaining):
                 if progress:
                     progress(f.filename, 0, f.size or 0)
                 _DOWNLOADERS[src](repos[src], f.filename, directory, force)
                 if progress:
                     progress(f.filename, f.size or 0, f.size or 0)
+                if (directory / f.filename).is_file():
+                    remaining.remove(f)
         except Exception as e:
             errors.append(f"[{src}] {e}")
             logger.warning("从 %s 下载模型 %s 失败: %s", src, name, e)
