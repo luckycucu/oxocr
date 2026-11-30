@@ -90,6 +90,10 @@ twine upload --repository testpypi dist/*       # 演练
 pip install -i https://test.pypi.org/simple/ oxocr   # 从 TestPyPI 安装验证
 
 twine upload dist/*                             # 正式发布
+# 只发布 0.1.2 的两个文件（推荐）
+twine upload dist/oxocr-0.1.2*
+# 或者明确列出
+twine upload dist/oxocr-0.1.2-py3-none-any.whl dist/oxocr-0.1.2.tar.gz
 ```
 
 凭据用 PyPI API token（`~/.pypirc` 或环境变量）：
