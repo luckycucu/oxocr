@@ -1,6 +1,7 @@
 # MY
 test/models/
 AGENTS.md
+.zcode/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
